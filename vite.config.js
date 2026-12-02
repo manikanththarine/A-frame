@@ -6,6 +6,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    proxy: { '/api': { target: 'https://a-frame-backend.vercel.app/health', changeOrigin: true } },
+    proxy: { '/api': { target: 'https://a-frame-backend.vercel.app', changeOrigin: true } },
   },
 })
