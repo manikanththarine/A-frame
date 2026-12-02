@@ -1,0 +1,73 @@
+const KEY = 'aframe_token'
+
+export const getToken = () => {
+  try { return localStorage.getItem(KEY) } catch { return null }
+}
+export const setToken = (t) => {
+  try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY) } catch { /* private mode */ }
+}
+
+async function request(path, { method = 'GET', json, form } = {}) {
+  const headers = {}
+  const token = getToken()
+  if (token) headers.Authorization = `Bearer ${token}`
+  let body
+  if (json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json) }
+  if (form) body = form
+
+  const res = await fetch(`/api${path}`, { method, headers, body })
+  if (res.status === 401 && token) {
+    setToken(null)
+    window.dispatchEvent(new Event('auth:expired'))
+  }
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`
+    try {
+      const d = await res.json()
+      msg = typeof d.detail === 'string' ? d.detail : JSON.stringify(d.detail) || msg
+    } catch { /* not json */ }
+    throw new Error(msg)
+  }
+  return res
+}
+
+const j = async (...a) => (await request(...a)).json()
+
+export const api = {
+  requestOtp: (email) => j('/auth/request-otp', { method: 'POST', json: { email } }),
+  verifyOtp: (email, code) => j('/auth/verify-otp', { method: 'POST', json: { email, code } }),
+  me: () => j('/auth/me'),
+  engine: () => j('/engine'),
+  excel: (id) => j(`/excel/${id}`),
+  uploadExcel: (file) => { const f = new FormData(); f.append('file', file); return j('/excel/upload', { method: 'POST', form: f }) },
+  spileToken: (email, password) => j('/spile-token', { method: 'POST', json: { email, password } }),
+  testToken: () => j('/spile-token/test'),
+  runAnalysis: (body) => j('/jobs/analysis', { method: 'POST', json: body }),
+  runFetch: (body) => j('/jobs/fetch', { method: 'POST', json: body }),
+  runReport: (files, options) => {
+    const f = new FormData()
+    files.forEach((x) => f.append('files', x))
+    f.append('options', JSON.stringify(options))
+    return j('/jobs/report', { method: 'POST', form: f })
+  },
+  jobs: () => j('/jobs'),
+  job: (id, since = 0) => j(`/jobs/${id}?since=${since}`),
+  downloadInputJson: async (excelId) => {
+    const res = await request(`/excel/${excelId}/json`)
+    const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'sfatInput.json'
+    const url = URL.createObjectURL(await res.blob())
+    const a = document.createElement('a')
+    a.href = url; a.download = decodeURIComponent(name)
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  },
+  download: async (id, path) => {
+    const res = await request(path ? `/jobs/${id}/file?path=${encodeURIComponent(path)}` : `/jobs/${id}/zip`)
+    const url = URL.createObjectURL(await res.blob())
+    const a = document.createElement('a')
+    a.href = url
+    a.download = path ? path.split('/').pop() : `aframe_${id}.zip`
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  },
+}
