@@ -1,4 +1,7 @@
 const KEY = 'aframe_token'
+// Dev: '' (Vite proxies /api). Production: set VITE_API_URL, defaults to the deployed backend.
+const BASE = (import.meta.env.VITE_API_URL ?? (import.meta.env.PROD ? 'https://a-frame-backend.vercel.app' : '')).replace(/\/$/, '')
+export const apiUrl = (path) => `${BASE}/api${path}`
 
 export const getToken = () => {
   try { return localStorage.getItem(KEY) } catch { return null }
@@ -15,7 +18,7 @@ async function request(path, { method = 'GET', json, form } = {}) {
   if (json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json) }
   if (form) body = form
 
-  const res = await fetch(`/api${path}`, { method, headers, body })
+  const res = await fetch(apiUrl(path), { method, headers, body })
   if (res.status === 401 && token) {
     setToken(null)
     window.dispatchEvent(new Event('auth:expired'))
