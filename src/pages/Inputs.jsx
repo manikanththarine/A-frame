@@ -6,6 +6,29 @@ import Icon from '../components/Icons.jsx'
 
 const show = (v) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'number' ? String(v) : String(v))
 
+const key = (r, c) => `${r},${c}`
+const raw = (v) => (v === null || v === undefined ? '' : String(v))
+
+// Editable input bound to the shared `edits` map; highlights changed cells.
+function Field({ r, c, value, ed, align = 'left', width = 'w-full', unit }) {
+  const k = key(r, c)
+  const changed = k in ed.map
+  const input = (
+    <input
+      value={changed ? ed.map[k].value : raw(value)}
+      onChange={(e) => ed.set(r, c, e.target.value, raw(value))}
+      className={`${unit ? 'w-full pr-12' : width} rounded border px-2 py-1 text-sm tabular-nums ${align === 'right' ? 'text-right' : ''} ${changed ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white'} focus:border-brand-500 focus:outline-none`}
+    />
+  )
+  if (!unit) return input
+  return (
+    <span className={`relative inline-block ${width}`}>
+      {input}
+      <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-slate-400">{unit}</span>
+    </span>
+  )
+}
+
 function Stat({ label, value }) {
   return (
     <div className="card p-4">
@@ -15,7 +38,7 @@ function Stat({ label, value }) {
   )
 }
 
-function DataTable({ table }) {
+function DataTable({ table, ed }) {
   const cols = Array.from({ length: table.count }, (_, i) => i + 1)
   return (
     <section className="card overflow-hidden">
@@ -37,7 +60,7 @@ function DataTable({ table }) {
             {table.rows.map((r, i) => (
               <tr key={i} className="hover:bg-slate-50">
                 <td className="sticky left-0 whitespace-nowrap bg-white px-4 py-2 font-medium text-slate-700">{r.label}</td>
-                {r.values.map((v, j) => <td key={j} className="whitespace-nowrap px-4 py-2 text-right tabular-nums">{show(v)}</td>)}
+                {r.values.map((v, j) => <td key={j} className="px-2 py-1.5"><Field r={r.r} c={j + 1} value={v} ed={ed} align="right" width="w-28" /></td>)}
               </tr>
             ))}
           </tbody>
@@ -52,8 +75,8 @@ function DataTable({ table }) {
             <dl className="divide-y divide-slate-100 text-sm">
               {table.rows.map((r, i) => (
                 <div key={i} className="flex justify-between gap-4 px-3 py-1.5">
-                  <dt className="text-slate-500">{r.label}</dt>
-                  <dd className="text-right font-medium tabular-nums">{show(r.values[c - 1])}</dd>
+                  <dt className="min-w-0 flex-1 break-words text-slate-500">{r.label}</dt>
+                  <dd className="w-32 max-w-[50%] shrink-0"><Field r={r.r} c={c} value={r.values[c - 1]} ed={ed} align="right" width="w-full" /></dd>
                 </div>
               ))}
             </dl>
@@ -66,13 +89,27 @@ function DataTable({ table }) {
 
 export default function Inputs() {
   const { wb, wbError, loading, upload } = useWorkbook()
+  const [editMap, setEditMap] = useState({})
+  const ed = {
+    map: editMap,
+    // Setting a value back to the original removes the edit.
+    set: (r, c, value, original) => setEditMap((m) => {
+      const n = { ...m }
+      if (value === original) delete n[key(r, c)]; else n[key(r, c)] = { r, c, value }
+      return n
+    }),
+  }
+  const editCount = Object.keys(editMap).length
   const fileRef = useRef(null)
-  const [jsonBusy, setJsonBusy] = useState(false)
-  const [jsonError, setJsonError] = useState('')
-  const downloadJson = async () => {
-    setJsonBusy(true); setJsonError('')
-    try { await api.downloadInputJson(wb.excel_id) } catch (e) { setJsonError(e.message) }
-    setJsonBusy(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const exportXlsx = async () => {
+    setBusy(true); setError('')
+    try {
+      const edits = Object.values(editMap).map((e) => ({ r: e.r, c: e.c, value: e.value.trim() === '' ? null : e.value }))
+      await api.exportInputs(wb.excel_id, edits)
+    } catch (e) { setError(e.message) }
+    setBusy(false)
   }
   const s = wb?.summary
 
@@ -80,18 +117,21 @@ export default function Inputs() {
     <>
       <PageHeader title="Workbook inputs" subtitle={wb ? `${wb.file} · sheet “${wb.sheet}”` : 'Upload an Excel workbook to view its inputs.'}>
         <input ref={fileRef} type="file" accept=".xlsx" hidden
-          onChange={(e) => { if (e.target.files[0]) upload(e.target.files[0]); e.target.value = '' }} />
+          onChange={(e) => { if (e.target.files[0]) { setEditMap({}); upload(e.target.files[0]) } e.target.value = '' }} />
         {wb && (
-          <button className="btn-ghost" onClick={downloadJson} disabled={loading || jsonBusy}>
-            <Icon name="download" className="h-4 w-4" />{jsonBusy ? 'Generating…' : 'Download JSON'}
-          </button>
+          <>
+            <button className="btn" onClick={exportXlsx} disabled={busy || loading}>
+              <Icon name="download" className="h-4 w-4" />{busy ? 'Creating…' : `Export to Excel${editCount ? ` (${editCount} changed)` : ''}`}
+            </button>
+            {editCount > 0 && <button className="btn-ghost" onClick={() => setEditMap({})}>Discard changes</button>}
+          </>
         )}
         <button className="btn-ghost" onClick={() => fileRef.current.click()} disabled={loading}>
           <Icon name="upload" className="h-4 w-4" />{loading ? 'Reading…' : wb ? 'Use another workbook' : 'Upload workbook'}
         </button>
       </PageHeader>
 
-      {jsonError && <div className="mb-4"><Alert>{jsonError}</Alert></div>}
+      {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       {wbError && <div className="mb-4"><Alert>{wbError}</Alert></div>}
       {loading && !wb && <div className="card p-8 text-center text-slate-500">Reading workbook…</div>}
       {!loading && !wb && !wbError && (
@@ -117,10 +157,10 @@ export default function Inputs() {
                 <h2 className="border-b border-slate-200 px-4 py-3 font-semibold text-slate-900">{sec.title}</h2>
                 <dl className="divide-y divide-slate-100 text-sm">
                   {sec.items.map((it) => (
-                    <div key={it.label} className="flex justify-between gap-4 px-4 py-2">
-                      <dt className="text-slate-500">{it.label}</dt>
-                      <dd className="min-w-0 break-words text-right font-medium">
-                        {show(it.value)}{it.unit && it.value != null && <span className="ml-1 text-xs font-normal text-slate-400">{it.unit}</span>}
+                    <div key={it.label} className="flex items-center justify-between gap-3 px-3 py-2 sm:gap-4 sm:px-4">
+                      <dt className="min-w-0 flex-1 break-words text-slate-500">{it.label}</dt>
+                      <dd className="w-40 max-w-[50%] shrink-0 sm:w-44">
+                        <Field r={it.r} c={it.c} value={it.value} ed={ed} align="right" width="w-full" unit={it.unit} />
                       </dd>
                     </div>
                   ))}
@@ -129,7 +169,7 @@ export default function Inputs() {
             ))}
           </div>
 
-          {wb.tables.map((t) => <DataTable key={t.title} table={t} />)}
+          {wb.tables.map((t) => <DataTable key={t.title} table={t} ed={ed} />)}
         </div>
       )}
     </>

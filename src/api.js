@@ -18,7 +18,7 @@ async function request(path, { method = 'GET', json, form } = {}) {
   if (json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json) }
   if (form) body = form
 
-  const res = await fetch(apiUrl(path), { method, headers, body })
+  const res = await fetch(apiUrl(path), { method, headers, body, cache: 'no-store' })
   if (res.status === 401 && token) {
     setToken(null)
     window.dispatchEvent(new Event('auth:expired'))
@@ -42,6 +42,15 @@ export const api = {
   me: () => j('/auth/me'),
   engine: () => j('/engine'),
   excel: (id) => j(`/excel/${id}`),
+  exportInputs: async (id, edits, fallback = 'inputs.xlsx') => {
+    const res = await request(`/excel/${id}/export`, { method: 'POST', json: { edits } })
+    const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || fallback
+    const url = URL.createObjectURL(await res.blob())
+    const a = document.createElement('a')
+    a.href = url; a.download = decodeURIComponent(name)
+    document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  },
   uploadExcel: (file) => { const f = new FormData(); f.append('file', file); return j('/excel/upload', { method: 'POST', form: f }) },
   spileToken: (email, password) => j('/spile-token', { method: 'POST', json: { email, password } }),
   testToken: () => j('/spile-token/test'),
@@ -55,15 +64,6 @@ export const api = {
   },
   jobs: () => j('/jobs'),
   job: (id, since = 0) => j(`/jobs/${id}?since=${since}`),
-  downloadInputJson: async (excelId) => {
-    const res = await request(`/excel/${excelId}/json`)
-    const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'sfatInput.json'
-    const url = URL.createObjectURL(await res.blob())
-    const a = document.createElement('a')
-    a.href = url; a.download = decodeURIComponent(name)
-    document.body.appendChild(a); a.click(); a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 5000)
-  },
   download: async (id, path) => {
     const res = await request(path ? `/jobs/${id}/file?path=${encodeURIComponent(path)}` : `/jobs/${id}/zip`)
     const url = URL.createObjectURL(await res.blob())
