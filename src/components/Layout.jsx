@@ -5,11 +5,12 @@ import { api } from '../api.js'
 import Icon from './Icons.jsx'
 
 const NAV = [
-  { to: '/inputs', label: 'Inputs', icon: 'table' },
-  { to: '/run', label: 'Run', icon: 'play' },
-  { to: '/fetch', label: 'Fetch', icon: 'cloud' },
-  { to: '/report', label: 'Report', icon: 'doc' },
-  { to: '/token', label: 'Token', icon: 'key' },
+  { to: '/project', label: 'Project', icon: 'doc' },
+   { to: '/inputs', label: 'Inputs', icon: 'table' },
+  // { to: '/run', label: 'Run', icon: 'play' },
+  // { to: '/fetch', label: 'Fetch', icon: 'cloud' },
+  // { to: '/report', label: 'Report', icon: 'doc' },
+  // { to: '/token', label: 'Token', icon: 'key' },
 ]
 
 const WorkbookCtx = createContext(null)
@@ -67,7 +68,7 @@ export default function Layout() {
         </main>
 
         {/* Mobile / tablet bottom nav */}
-        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to}
               className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive ? 'text-brand-500' : 'text-slate-500'}`}>

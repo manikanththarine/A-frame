@@ -3,6 +3,7 @@ import { AuthProvider, useAuth } from './auth.jsx'
 import Layout from './components/Layout.jsx'
 import Login from './pages/Login.jsx'
 import Inputs from './pages/Inputs.jsx'
+import Project from './pages/Project.jsx'
 import Run from './pages/Run.jsx'
 import Fetch from './pages/Fetch.jsx'
 import Report from './pages/Report.jsx'
@@ -20,8 +21,9 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route element={<Protected><Layout /></Protected>}>
-          <Route index element={<Navigate to="/inputs" replace />} />
+          <Route index element={<Navigate to="/project" replace />} />
           <Route path="/inputs" element={<Inputs />} />
+          <Route path="/project" element={<Project />} />
           <Route path="/run" element={<Run />} />
           <Route path="/fetch" element={<Fetch />} />
           <Route path="/report" element={<Report />} />

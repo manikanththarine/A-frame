@@ -62,6 +62,10 @@ export const api = {
     f.append('options', JSON.stringify(options))
     return j('/jobs/report', { method: 'POST', form: f })
   },
+  projects: () => j('/project-inputs'),
+  project: (id) => j(`/project-inputs/${id}`),
+  saveProject: (id, body) => j(id ? `/project-inputs/${id}` : '/project-inputs', { method: id ? 'PUT' : 'POST', json: body }),
+  deleteProject: (id) => j(`/project-inputs/${id}`, { method: 'DELETE' }),
   jobs: () => j('/jobs'),
   job: (id, since = 0) => j(`/jobs/${id}?since=${since}`),
   download: async (id, path) => {
