@@ -16,3 +16,14 @@
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500/40 disabled:cursor-not-allowed disabled:opacity-60; }
   .btn-ghost { @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-500/30 disabled:opacity-60; }
 }
+
+/* Project page: compact type. Inputs stay 16px on phones (stops iOS focus-zoom). */
+.compact { font-size: 13px; }
+.compact .label { font-size: 12px; margin-bottom: 2px; }
+.compact .field { padding: 0.4rem 0.6rem; }
+.compact .btn, .compact .btn-ghost { font-size: 12.5px; padding: 0.4rem 0.75rem; }
+.compact h2, .compact h3 { font-size: 14px; }
+.compact table, .compact td, .compact th { font-size: 12px; }
+@media (min-width: 640px) {
+  .compact input, .compact select, .compact textarea { font-size: 13px; }
+}

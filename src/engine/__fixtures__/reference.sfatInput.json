@@ -1,0 +1,614 @@
+{
+    "General Settings": {
+        "App Type": "Aframe",
+        "No of Elements": 100,
+        "Pile Length": 9,
+        "Pile pipe dia": 76.1,
+        "Pile pipe thick": 5,
+        "Aframe pipe dia": 60,
+        "Aframe pipe thick": 5,
+        "Pier Name": [
+            "HAP_FW",
+            "HAP_BW",
+            "HAP_FW",
+            "HAP_BW"
+        ],
+        "Algo": "Newton",
+        "Leg Count": "Motor",
+        "Fy Steel": 60000,
+        "E Steel": 29000000,
+        "Corr Loss": 0,
+        "Report Data": [
+            "HAP-Clenera - Coggon, IA - 128MW",
+            "25015.653 ",
+            "NK",
+            3,
+            0,
+            35,
+            0.76
+        ],
+        "Auto Dimentions": {
+            "Aframe Dia": [
+                60,
+                60,
+                60,
+                60,
+                60,
+                60
+            ],
+            "Aframe Thick": [
+                1.5,
+                2,
+                2.5,
+                3,
+                4,
+                5
+            ],
+            "Pile Dia": [
+                76.1,
+                76.1,
+                76.1
+            ],
+            "Pile Thick": [
+                3,
+                4,
+                5
+            ],
+            "Head Dia": [
+                60,
+                60,
+                60
+            ],
+            "Head Thick": [
+                1.5,
+                2.5,
+                4
+            ]
+        },
+        "Min Embed": 5.5,
+        "Max Embed": 7,
+        "Embed Increment": 0.5,
+        "Top Deflection": 4,
+        "Grade Defelction": 1.0,
+        "Frame Stress Limit": 1.05,
+        "Pile Stress Limit": 1.05,
+        "BHA_offset": 0.0,
+        "Array_Z_Spring": 1.0,
+        "Motor_Z_Spring": 1.0,
+        "Fix_for_motor": 0.0,
+        "frame_version": "HP75",
+        "frame_height": 6.0,
+        "array_cross_tube": "140x61x2_67",
+        "pile_thick_priority": 0.0,
+        "hz_cross_bar": 1.0,
+        "top_bar": "Pipe",
+        "Head_frame_dia": 60.0,
+        "Head_frame_thick": 1.5,
+        "head_to_leg_release": 0.0,
+        "hybrid_pile": 0.0,
+        "hybrid_pipe_dia": 100.0,
+        "hybrid_pipe_thick": 3.0,
+        "hybrid_pipe_length": 4.0,
+        "dual_check_order": 1.0,
+        "shim_status": 1.0,
+        "release_both": 0.0,
+        "design_code": "US",
+        "Canada Check Mode": "Standard",
+        "SLS Top Deflection": 4.0,
+        "SLS Grade Deflection": 1.0,
+        "SLS Stress Limit": 5.0,
+        "HR C_Bar Section Rev": "Old",
+        "RISA XLSX Export": "No",
+        "Channel Engine": "Live",
+        "H1 Biaxial": "Sum",
+        "Pipe D/t Limit Check": "Yes",
+        "Above Grade Corrosion": "Uncorroded",
+        "HZ_BAR_AT_PILE_TOP": 0.0,
+        "Shim Offset (mm)": 128.778
+    },
+    "Load Application": 1.568,
+    "Soil Parameters": {
+        "Soil Layer": [
+            4,
+            4,
+            4
+        ],
+        "Soil Name": [
+            "Stiff Clay w/o Free Water (Reese)",
+            "Stiff Clay w/o Free Water (Reese)",
+            "Stiff Clay w/o Free Water (Reese)"
+        ],
+        "Layer Depth": [
+            1,
+            4,
+            5
+        ],
+        "Layer Start": [
+            0,
+            1,
+            5
+        ],
+        "Layer End": [
+            1,
+            5,
+            10
+        ],
+        "Gamma Start": [
+            120,
+            60,
+            60
+        ],
+        "Gamma End": [
+            120,
+            60,
+            60
+        ],
+        "Phi Start": [
+            0,
+            0,
+            0
+        ],
+        "Phi End": [
+            0,
+            0,
+            0
+        ],
+        "Cu Start": [
+            1000,
+            1500,
+            2000
+        ],
+        "Cu End": [
+            1000,
+            1500,
+            2000
+        ],
+        "Kpy Start": [
+            0,
+            0,
+            0
+        ],
+        "Kpy End": [
+            0,
+            0,
+            0
+        ],
+        "e50 Start": [
+            0,
+            0,
+            0
+        ],
+        "e50 End": [
+            0,
+            0,
+            0
+        ],
+        "RQD Start": [
+            0,
+            0,
+            0
+        ],
+        "RQD End": [
+            0,
+            0,
+            0
+        ],
+        "pMultiStart": [
+            1,
+            1,
+            1
+        ],
+        "pMultiEnd": [
+            1,
+            1,
+            1
+        ]
+    },
+    "Pier Head Loads": {
+        "Pier Name": [
+            "HAP_FW",
+            "HAP_BW",
+            "HAP_FW",
+            "HAP_BW"
+        ],
+        "Lateral": [
+            2959,
+            -1923,
+            1775.4,
+            -1153.8
+        ],
+        "Moment": [
+            -16277,
+            14289,
+            -9766.2,
+            8573.4
+        ],
+        "Axial": [
+            -2398,
+            -718,
+            -1438.8,
+            -430.8
+        ],
+        "Z Load": [
+            50.15,
+            50.15,
+            30.09,
+            30.09
+        ],
+        "Pier Type": [
+            "Array",
+            "Array",
+            "Array",
+            "Array"
+        ],
+        "Frame Fy": [
+            60000,
+            60000,
+            60000,
+            60000
+        ],
+        "Pile Fy": [
+            60000,
+            60000,
+            60000,
+            60000
+        ],
+        "Post Height": [
+            1.568,
+            1.568,
+            1.568,
+            1.568
+        ],
+        "Dead Load": [
+            646,
+            646,
+            646,
+            646
+        ],
+        "Head Fy": [
+            60000,
+            60000,
+            60000,
+            60000
+        ],
+        "Load Type": [
+            "ULS",
+            "ULS",
+            "SLS",
+            "SLS"
+        ]
+    },
+    "P Multiplier": {
+        "Consider P Factor": 0,
+        "Layer P-Factor": [
+            0,
+            1,
+            1.51,
+            6,
+            9,
+            20
+        ],
+        "P-Factor": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+        ]
+    },
+    "Nodes": [
+        [
+            0,
+            1.334,
+            0.001
+        ],
+        [
+            1.3253,
+            1.334,
+            0.001
+        ],
+        [
+            1.3253,
+            0,
+            0.001
+        ],
+        [
+            0,
+            0,
+            0.001
+        ],
+        [
+            0.5622,
+            0.756,
+            1.7665
+        ],
+        [
+            0.6627,
+            0.756,
+            1.847
+        ],
+        [
+            0.7632,
+            0.756,
+            1.7665
+        ],
+        [
+            0.7632,
+            0.578,
+            1.7665
+        ],
+        [
+            0.6627,
+            0.578,
+            1.847
+        ],
+        [
+            0.5622,
+            0.578,
+            1.7665
+        ],
+        [
+            0.6627,
+            0.667,
+            1.847
+        ],
+        [
+            0.6627,
+            0.667,
+            2.0756
+        ],
+        0,
+        0,
+        10016
+    ],
+    "Concrete Props": {
+        "Consider": "No",
+        "concDia": 200,
+        "Yeildsteel": 60000,
+        "ElasticMod": 29000000,
+        "Comp Strength": 4000,
+        "Ulti Comp Strength": 2900,
+        "Branches": 20,
+        "No of Div": 10,
+        "No of Sub Div": 5,
+        "No of Div Steel": 10
+    },
+    "Load Options": {
+        "Load Case": "Auto",
+        "Start Load": 500,
+        "End Load": 5000,
+        "Load Increment": 500,
+        "Load Type": "Lateral",
+        "Frame Type": 2,
+        "PDelta": "Yes",
+        "Fiber": "No",
+        "Compression Swap": "No",
+        "Unbrace Option": "Custom",
+        "Unbrace Length": 3
+    },
+    "Multiple Loads": {
+        "Pier Name": [],
+        "Lateral": [],
+        "Moment": [],
+        "Axial": []
+    },
+    "Single Load": {
+        "Pier Name": [
+            "HAP_FW"
+        ],
+        "Lateral": [
+            2959
+        ],
+        "Moment": [
+            -16277
+        ],
+        "Axial": [
+            -2398
+        ],
+        "Z Load": [
+            50.15
+        ]
+    },
+    "Node Auto": {
+        "Array Frame": [
+            [
+                0,
+                0,
+                0.001
+            ],
+            [
+                0.6627,
+                0,
+                1.847
+            ],
+            [
+                0.6627,
+                0,
+                2.0756
+            ],
+            [
+                1.3253,
+                0,
+                0.001
+            ],
+            [
+                0,
+                0,
+                0
+            ]
+        ],
+        "Motor Frame": [
+            [
+                0,
+                1.334,
+                0.001
+            ],
+            [
+                1.3253,
+                1.334,
+                0.001
+            ],
+            [
+                1.3253,
+                0,
+                0.001
+            ],
+            [
+                0,
+                0,
+                0.001
+            ],
+            [
+                0.5622,
+                0.756,
+                1.7665
+            ],
+            [
+                0.6627,
+                0.756,
+                1.847
+            ],
+            [
+                0.7632,
+                0.756,
+                1.7665
+            ],
+            [
+                0.7632,
+                0.578,
+                1.7665
+            ],
+            [
+                0.6627,
+                0.578,
+                1.847
+            ],
+            [
+                0.5622,
+                0.578,
+                1.7665
+            ],
+            [
+                0.6627,
+                0.667,
+                1.847
+            ],
+            [
+                0.6627,
+                0.667,
+                2.0756
+            ],
+            0,
+            0,
+            10016
+        ]
+    },
+    "Verical Site Data": {
+        "Check Vertical": 0,
+        "Frost Depth": 0,
+        "Frost Pressure": 0,
+        "Max Embed": 5,
+        "Embed Increment": 0.5,
+        "FOS Up": 1.5,
+        "FOS Down": 1.5,
+        "Pile Type": "Blade",
+        "Soil Prameter": {
+            "Soil Type": [
+                "Clay",
+                "Clay",
+                "Clay",
+                "Sand",
+                "Sand"
+            ],
+            "Layer Depth": [
+                2,
+                3,
+                4,
+                5,
+                10
+            ],
+            "Unit Weight": [
+                115,
+                115,
+                65,
+                55,
+                65
+            ],
+            "Soil Value": [
+                500,
+                750,
+                750,
+                30,
+                30
+            ],
+            "Skin friction down": [
+                50,
+                100,
+                125,
+                150,
+                175
+            ],
+            "Skin friction up": [
+                50,
+                100,
+                125,
+                150,
+                175
+            ],
+            "End Bearing": [
+                0,
+                0,
+                2000,
+                2500,
+                4000
+            ],
+            "Equivalent SPT": [
+                4,
+                5,
+                12,
+                15,
+                15
+            ]
+        },
+        "Blade Dimentions": {
+            "Blade Size": [
+                250,
+                300,
+                350,
+                400,
+                450,
+                500
+            ],
+            "Blade Height": [
+                69,
+                83,
+                97,
+                110,
+                124,
+                130
+            ]
+        }
+    },
+    "Corrosion Details": {
+        "Consider Corrosion": 1,
+        "Corrosion Method": 3,
+        "Resistivity": 0,
+        "Design Life": 35,
+        "Zinc Coating": 0.76,
+        "Custom Loss": 0.062,
+        "outer_dia_modifier": 1,
+        "pilethick_modifier": 1
+    },
+    "calibration_coeff": {
+        "consider_coeff": 1,
+        "risk_cat_coeff": 2.0,
+        "design_life_coeff": 35.0
+    },
+    "Site Information": {
+        "Project Name": "HAP-Clenera - Coggon, IA - 128MW",
+        "Project Number": "25015.653 ",
+        "EOR": "NK",
+        "Email": "Nikhilk@structurology.com"
+    }
+}

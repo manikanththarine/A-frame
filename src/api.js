@@ -66,6 +66,8 @@ export const api = {
   project: (id) => j(`/project-inputs/${id}`),
   saveProject: (id, body) => j(id ? `/project-inputs/${id}` : '/project-inputs', { method: id ? 'PUT' : 'POST', json: body }),
   deleteProject: (id) => j(`/project-inputs/${id}`, { method: 'DELETE' }),
+  runProject: (id, body) => j(`/project-inputs/${id}/run`, { method: 'POST', json: body }),
+  jobResult: (id) => j(`/jobs/${id}/result`),
   jobs: () => j('/jobs'),
   job: (id, since = 0) => j(`/jobs/${id}?since=${since}`),
   download: async (id, path) => {

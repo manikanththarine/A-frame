@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import { api } from '../api.js'
 import Icon from './Icons.jsx'
@@ -18,6 +18,9 @@ export const useWorkbook = () => useContext(WorkbookCtx)
 
 export default function Layout() {
   const { user, signOut } = useAuth()
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem('aframe_sidebar') !== '0' } catch { return true } })
+  const toggle = () => setOpen((o) => { try { localStorage.setItem('aframe_sidebar', o ? '0' : '1') } catch { /* private mode */ } return !o })
+  const wide = useLocation().pathname === '/project'
   const [wb, setWb] = useState(null)
   const [wbError, setWbError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -29,15 +32,15 @@ export default function Layout() {
 
   return (
     <WorkbookCtx.Provider value={{ wb, wbError, loading, upload }}>
-      <div className="min-h-screen lg:pl-60">
+      <div className={`min-h-screen transition-[padding] ${open ? 'lg:pl-60' : 'lg:pl-0'}`}>
         {/* Desktop sidebar */}
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-slate-900 text-slate-200 lg:flex">
+        <aside className={`fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-slate-900 text-slate-200 ${open ? 'lg:flex' : ''}`}>
           <div className="flex items-center gap-3 px-5 py-5">
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-500 text-white"><Icon name="logo" /></span>
             <div className="leading-tight">
-              <div className="font-semibold text-white">Spile+ A-Frame</div>
-              <div className="text-xs text-slate-400">Pre / Post engine</div>
+              <div className="font-semibold text-white">A-Frame</div>
             </div>
+            <button type="button" onClick={toggle} aria-label="Hide sidebar" title="Hide sidebar" className="ml-auto rounded-md px-2 py-1 text-lg leading-none text-slate-400 hover:bg-slate-800 hover:text-white">«</button>
           </div>
           <nav className="flex-1 space-y-1 px-3 py-2">
             {NAV.map((n) => (
@@ -55,6 +58,11 @@ export default function Layout() {
           </div>
         </aside>
 
+        {!open && (
+          <button type="button" onClick={toggle} aria-label="Show sidebar" title="Show sidebar"
+            className="fixed left-3 top-3 z-30 hidden h-9 w-9 place-items-center rounded-lg bg-slate-900 text-lg text-white shadow-lg hover:bg-slate-700 lg:grid">☰</button>
+        )}
+
         {/* Mobile / tablet top bar */}
         <header className="sticky top-0 z-20 flex items-center justify-between bg-brand-500 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white lg:hidden">
           <div className="flex items-center gap-2 font-semibold"><Icon name="logo" />Spile+ A-Frame</div>
@@ -63,7 +71,7 @@ export default function Layout() {
           </button>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-8">
+        <main className={`mx-auto w-full ${wide ? 'max-w-none' : 'max-w-7xl'} px-4 py-5 pb-24 sm:px-6 lg:px-8 lg:py-8 lg:pb-8 ${open ? '' : 'lg:pl-16'}`}>
           <Outlet />
         </main>
 

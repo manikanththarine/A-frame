@@ -40,7 +40,7 @@ export default function Run() {
           </div>
           <label className="block">
             <span className="label">Authorization token</span>
-            <textarea className="field min-h-[5.5rem] break-all font-mono text-sm" required value={token}
+            <textarea className="field min-h-[5.5rem] break-all font-mono text-sm" value={token}
               onChange={(e) => setToken(e.target.value)} placeholder="Paste your authorization token" />
             {spile?.token && !spile.test && <span className="mt-1 block text-xs text-green-700">Filled automatically from your sign-in.</span>}
             {spile?.test && <span className="mt-1 block text-xs text-amber-700">Test token (no Spile+ service account configured) — the real API will reject it.</span>}
@@ -50,7 +50,7 @@ export default function Run() {
           </label>
           <OptionsForm value={options} onChange={setOptions} />
           {error && <Alert>{error}</Alert>}
-          <button className="btn w-full" disabled={busy || !wb || !token.trim() || !optionsComplete(options)}>
+          <button className="btn w-full" disabled={busy || !wb || !optionsComplete(options)}>
             <Icon name="play" className="h-4 w-4" />{busy ? 'Working…' : 'Submit'}
           </button>
         </form>
