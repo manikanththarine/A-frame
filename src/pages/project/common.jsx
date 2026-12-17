@@ -59,10 +59,11 @@ export const Derived = ({ label, value, unit, tone }) => (
   </div>
 )
 
-// Editable table on wide screens, stacked cards on phones. `cols`: { k, l, num, opts, labels, derived(row,i), readOnly(row), w, group }
-export function Table({ id, title, note, path, cols, rows, onChange, makeRow, addLabel = '+ Add row', fixed = false, wide, extraRow, move, actions }) {
+// List of rows, each shown as ordinary labelled fields. `cols`: { k, l, num, opts, labels, derived(row,i), readOnly(row), card, group }
+export function Table({ id, title, note, path, cols, rows, onChange, makeRow, addLabel = '+ Add row', fixed = false, extraRow, move, actions, hideDisabled }) {
   const { saved, data } = useContext(ChangeCtx)
-  const isWide = wide ?? cols.length > 6
+  // hideDisabled: a read-only cell is left empty, and it is not shown at all.
+  const off = (c, r) => !!(hideDisabled && c.readOnly?.(r))
   const set = (i, k, v) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
   const del = (i) => onChange(rows.filter((_, j) => j !== i))
   const mv = (i, d) => { const j = i + d; if (j < 0 || j >= rows.length) return; const n = [...rows];[n[i], n[j]] = [n[j], n[i]]; onChange(n) }
@@ -70,65 +71,45 @@ export function Table({ id, title, note, path, cols, rows, onChange, makeRow, ad
   const input = (c, r, i, extra = '') => {
     const ro = c.derived || c.readOnly?.(r)
     const low = c.min != null && r[c.k] !== '' && r[c.k] != null && Number(r[c.k]) < c.min
-    const cls = `${cellCls} ${extra} ${changed(i, c.k) ? AMBER : ''} ${ro ? '!bg-slate-100 text-slate-500' : ''} ${low ? '!border-red-400 !bg-red-50' : ''}`
+    const cls = `${cellCls} ${extra} ${(c.from ?? [c.k]).some((k) => changed(i, k)) ? AMBER : ''} ${ro ? '!bg-slate-100 text-slate-500' : ''} ${low ? '!border-red-400 !bg-red-50' : ''}`
+    if (c.derived && hideDisabled) return <div className="px-1.5 py-1.5 text-sm tabular-nums text-slate-600">{c.derived(r, i)}</div>
     if (c.derived) return <div className={`${cls} border-slate-200`}>{c.derived(r, i)}</div>
     if (c.check) return <input type="checkbox" className="h-5 w-5 accent-brand-500" checked={!!r[c.k]} onChange={(e) => set(i, c.k, e.target.checked)} aria-label={c.l} />
     if (c.opts) return (
       <select className={cls} value={r[c.k] ?? ''} onChange={(e) => set(i, c.k, c.num ? Number(e.target.value) : e.target.value)} aria-label={c.l}>
+        {c.blank && !r[c.k] && <option value="">Select…</option>}
         {c.opts.map((o) => <option key={o} value={o}>{c.labels?.[o] ?? String(o)}</option>)}
       </select>
     )
     return <input className={cls} type={c.num ? 'number' : 'text'} step="any" inputMode={c.num ? 'decimal' : undefined} min={c.min} title={low ? `Minimum ${c.min}` : undefined} placeholder={c.ph?.(r, i)} readOnly={ro} value={r[c.k] ?? ''} onChange={(e) => set(i, c.k, e.target.value)} aria-label={c.l} />
   }
-  const groups = []
-  cols.forEach((c) => { const g = c.group ?? ''; const last = groups.at(-1); last && last.g === g ? last.n++ : groups.push({ g, n: 1 }) })
-  const hasGroups = groups.some((g) => g.g)
   return (
     <section id={id} className="card scroll-mt-20 p-3 sm:p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="-mx-3 -mt-3 mb-3 rounded-t-xl border-b border-slate-200 bg-white px-3 py-2 sm:-mx-4 sm:-mt-4 sm:px-4 sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+5.5rem)] z-10 lg:top-0 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-semibold text-slate-900">{title}</h3>
-        <div className="flex flex-wrap gap-2">{actions}{!fixed && <button type="button" className="btn-ghost !py-1.5" onClick={() => onChange([...rows, makeRow()])}>{addLabel}</button>}</div>
+        {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
       </div>
       {note && <p className="mb-2 text-xs text-slate-500">{note}</p>}
-      <div className={`hidden overflow-x-auto ${isWide ? 'xl:block' : 'md:block'}`}>
-        <table className="w-full text-left text-xs">
-          <thead>
-            {hasGroups && <tr>{groups.map((g, i) => <th key={i} colSpan={g.n} className="px-1 pb-1 text-center text-[11px] font-semibold text-slate-700">{g.g}</th>)}{!fixed && <th colSpan={move ? 2 : 1} />}</tr>}
-            <tr className="text-slate-500">{cols.map((c) => <th key={c.k} className="px-1 pb-2 align-bottom font-medium leading-tight">{c.l}</th>)}{!fixed && <th />}{!fixed && move && <th />}</tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <Rowwrap key={i} extra={extraRow?.(r, i)} span={cols.length + 2}>
-                {cols.map((c) => <td key={c.k} className={`p-0.5 ${c.w ?? ''}`}>{input(c, r, i)}</td>)}
-                {!fixed && <td className="w-8 p-0.5"><button type="button" onClick={() => del(i)} className="px-1 text-slate-400 hover:text-red-600" aria-label={`Delete row ${i + 1}`}>✕</button></td>}
-                {!fixed && move && <td className="w-12 whitespace-nowrap p-0.5 text-slate-400"><button type="button" onClick={() => mv(i, -1)} aria-label="Move up" className="px-1 hover:text-brand-500">↑</button><button type="button" onClick={() => mv(i, 1)} aria-label="Move down" className="px-1 hover:text-brand-500">↓</button></td>}
-              </Rowwrap>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className={`grid gap-3 sm:grid-cols-2 ${isWide ? 'xl:hidden' : 'md:hidden'}`}>
+      <div className="space-y-3">
         {rows.map((r, i) => (
           <div key={i} className="rounded-lg border border-slate-200 p-3">
             <div className="mb-2 flex items-center justify-between text-xs font-semibold text-slate-500">Row {i + 1}
-              <span className="flex gap-3">{!fixed && move && <><button type="button" onClick={() => mv(i, -1)} aria-label="Move up">↑</button><button type="button" onClick={() => mv(i, 1)} aria-label="Move down">↓</button></>}
+              <span className="flex gap-3">{!fixed && move && <><button type="button" onClick={() => mv(i, -1)} aria-label="Move up" className="hover:text-brand-500">↑</button><button type="button" onClick={() => mv(i, 1)} aria-label="Move down" className="hover:text-brand-500">↓</button></>}
                 {!fixed && <button type="button" onClick={() => del(i)} className="text-red-600">Remove</button>}</span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {cols.map((c) => (
-                <label key={c.k} className={`block ${c.card === 'full' ? 'col-span-2' : ''}`}>
-                  <span className="text-xs text-slate-500">{c.group ? `${c.group} · ` : ''}{c.l}</span>{input(c, r, i, '!py-2')}
+            <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3">
+              {cols.filter((c) => !off(c, r)).map((c) => (
+                <label key={c.k} className={`block min-w-0 ${c.card === 'full' ? 'col-span-full' : ''}`}>
+                  <span className="label">{c.group ? `${c.group} · ` : ''}{c.l}</span>{input(c, r, i)}
                 </label>
               ))}
             </div>
-            {extraRow?.(r, i, true)}
+            {extraRow?.(r, i) && <p className="mt-2 text-xs italic text-amber-700">{extraRow(r, i)}</p>}
           </div>
         ))}
       </div>
       {!rows.length && <p className="text-sm text-slate-500">No rows yet.</p>}
+      {!fixed && <button type="button" className="btn-ghost mt-3 w-full border-dashed" onClick={() => onChange([...rows, makeRow()])}>{addLabel}</button>}
     </section>
   )
-}
-function Rowwrap({ children, extra, span }) {
-  return <><tr>{children}</tr>{extra && <tr><td colSpan={span} className="px-1 pb-1 text-[11px] italic text-amber-700">{extra}</td></tr>}</>
 }

@@ -1,7 +1,7 @@
 // state -> sfatInput (the solver's JSON contract). Pure: no React, no network.
 // Key names are frozen, typos included ('Grade Defelction', 'Verical Site Data', 'Soil Prameter', ...).
 import { LOAD_NODES, soilName } from './constants.js'
-import { arrayOpt2Nodes, layerBounds, motorNodes, num } from './derive.js'
+import { aframeNodes, arrayOpt2Nodes, layerBounds, motorNodes, num } from './derive.js'
 
 const str = (v) => (v == null ? '' : String(v))
 const isBlank = (v) => v === '' || v == null
@@ -35,12 +35,14 @@ export function expandPiers(state) {
 
 /** Active Array nodes: option 1 = typed, option 2 = derived. */
 export function arrayNodes(state) {
+  if (state.aframe?.use === 'Yes') return aframeNodes(state).array
   const ns = state.nodes
   return Number(ns.option) === 1 ? ns.arrayNodes1.map((n) => [num(n.x), num(n.y), num(n.z)]) : arrayOpt2Nodes(ns)
 }
 export function motorNodeBlock(state) {
   const ns = state.nodes
-  return [...motorNodes(ns), num(ns.jointHtInc), num(ns.loadAppHtInc), LOAD_NODES[ns.applyLoadAt] ?? 10016]
+  const nodes = state.aframe?.use === 'Yes' ? aframeNodes(state).motor : motorNodes(ns)
+  return [...nodes, num(ns.jointHtInc), num(ns.loadAppHtInc), LOAD_NODES[ns.applyLoadAt] ?? 10016]
 }
 
 const pairs = (rows, a) => ({ [a[0]]: rows.map((r) => num(r.dia)), [a[1]]: rows.map((r) => num(r.thick)) })

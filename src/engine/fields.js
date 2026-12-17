@@ -8,7 +8,7 @@ const F = (sec, k, l, t, o = {}) => ({ sec, k, l, t, ...o })
 export const TABS = [
   { key: 'geo', title: 'Geotechnical' }, { key: 'frame', title: 'Frame' }, { key: 'loads', title: 'Loads' },
   { key: 'sections', title: 'Sections' }, { key: 'corr', title: 'Corrosion & Checks' }, { key: 'conc', title: 'Concrete' },
-  { key: 'vert', title: 'Vertical' }, { key: 'nodes', title: 'Nodes' },
+  { key: 'vert', title: 'Vertical' }, { key: 'aframe', title: 'A-Frame' },
 ]
 
 export const SECTIONS = [
@@ -129,9 +129,9 @@ export const SECTIONS = [
     F('conc', 'ElasticMod', 'Modulus of steel', 'num', { u: 'lb/in²' }),
     F('conc', 'Comp Strength', 'Strength of concrete', 'num', { u: 'lb/in²' }),
     F('conc', 'Ulti Comp Strength', 'Ultimate comp. strength', 'num', { u: 'lb/in²' }),
-    F('conc', 'Branches', 'Mesh control', 'num', { u: '10–20' }),
-    F('conc', 'No of Div', 'Division concrete (1)', 'int'),
-    F('conc', 'No of Sub Div', 'Division concrete (2)', 'int'),
+    F('conc', 'Branches', 'Branch control', 'num', { u: '10–20' }),
+    F('conc', 'No of Div', 'Division concrete', 'int'),
+    F('conc', 'No of Sub Div', 'Sub Division concrete', 'int'),
     F('conc', 'No of Div Steel', 'Division steel', 'int'),
   ] },
 
@@ -147,18 +147,7 @@ export const SECTIONS = [
   ] },
   { id: 'vsoil', tab: 'vert', title: 'Vertical soil profile & blades', strip: 'vsoil' },
 
-  { id: 'nodes', tab: 'nodes', title: 'A-Frame nodes - options', fields: [
-    F('nodes', 'option', 'Node option (Array frame)', 'selnum', { opts: [1, 2] }),
-    F('nodes', 'opt2X5', 'N5 X (frame width)', 'num', { u: 'm' }),
-    F('nodes', 'opt2Yb', 'Base height (N2 / N5)', 'num', { u: 'm' }),
-    F('nodes', 'opt2Y3', 'Apex height (N3)', 'num', { u: 'm' }),
-    F('nodes', 'motorZ', 'Motor span (N2 / N4 transverse)', 'num', { u: 'm' }),
-    F('nodes', 'dimOffset', 'A-Frame height offset (Motor)', 'num', { u: 'm' }),
-    F('nodes', 'jointHtInc', 'Joint height increase', 'num', { u: 'm' }),
-    F('nodes', 'loadAppHtInc', 'Load app height increase', 'num', { u: 'm' }),
-    F('nodes', 'applyLoadAt', 'Apply load at', 'sel', { opts: ['N16', 'N15'] }),
-  ] },
-  { id: 'nodetables', tab: 'nodes', title: 'Node tables', strip: 'nodes' },
+  { id: 'aframe', tab: 'aframe', title: 'A-Frame', strip: 'aframe' },
 ]
 
 export const FIELDS = SECTIONS.flatMap((s) => s.fields ?? []).filter((f) => f.k)

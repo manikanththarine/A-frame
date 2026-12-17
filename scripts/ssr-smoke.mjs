@@ -1,7 +1,7 @@
 // Renders every editor and the whole Project page on the server to catch runtime errors (no browser needed).
 import React from 'react'
 import { renderToString } from 'react-dom/server'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { createServer } from 'vite'
 const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' })
 try {
@@ -19,6 +19,6 @@ try {
     }
     console.log('  ok  ', label, 'editors render')
   }
-  const html = renderToString(h(MemoryRouter, null, h(AuthProvider, null, h(Project))))
+  const html = renderToString(h(MemoryRouter, { initialEntries: ['/project/new'] }, h(AuthProvider, null, h(Routes, null, h(Route, { path: '/project/:id', element: h(Project) })))))
   console.log('  ok   Project page renders,', html.length, 'bytes;', /Soil profile/.test(html) ? 'has soil strip' : 'MISSING soil strip')
 } finally { await vite.close() }

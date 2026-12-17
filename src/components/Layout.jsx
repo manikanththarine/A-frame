@@ -20,7 +20,7 @@ export default function Layout() {
   const { user, signOut } = useAuth()
   const [open, setOpen] = useState(() => { try { return localStorage.getItem('aframe_sidebar') !== '0' } catch { return true } })
   const toggle = () => setOpen((o) => { try { localStorage.setItem('aframe_sidebar', o ? '0' : '1') } catch { /* private mode */ } return !o })
-  const wide = useLocation().pathname === '/project'
+  const wide = useLocation().pathname.startsWith('/project/')
   const [wb, setWb] = useState(null)
   const [wbError, setWbError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -64,7 +64,7 @@ export default function Layout() {
         )}
 
         {/* Mobile / tablet top bar */}
-        <header className="sticky top-0 z-20 flex items-center justify-between bg-brand-500 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white lg:hidden">
+        <header className="sticky top-0 z-20 flex items-center justify-between bg-brand-500 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] min-h-[calc(max(0.75rem,env(safe-area-inset-top))+2.5rem)] text-white lg:hidden">
           <div className="flex items-center gap-2 font-semibold"><Icon name="logo" />Spile+ A-Frame</div>
           <button onClick={signOut} className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm hover:bg-white/10" aria-label="Sign out">
             <Icon name="logout" className="h-4 w-4" /><span className="hidden sm:inline">Sign out</span>
@@ -76,7 +76,7 @@ export default function Layout() {
         </main>
 
         {/* Mobile / tablet bottom nav */}
-        <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        <nav className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to}
               className={({ isActive }) => `flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium ${isActive ? 'text-brand-500' : 'text-slate-500'}`}>

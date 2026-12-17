@@ -29,6 +29,29 @@ export function motorNodes(ns) {
   ].map(([x, y, z]) => [x, y, z + off])
 }
 
+// ---- A-Frame dimensions per frame height (workbook "A-Frame Dimension" block) ------------------
+export const AFRAMES = [{ key: 'f45', title: '4.5 FT FRAME' }, { key: 'f55', title: '5.5 FT FRAME' }, { key: 'f65', title: '6.5 FT FRAME' }]
+/** Same rule as the workbook: 4.5 and 5.5 have their own block, every other height (incl. 6) uses 6.5. */
+export const aframeKey = (height) => (num(height) === 4.5 ? 'f45' : num(height) === 5.5 ? 'f55' : 'f65')
+
+export const AFRAME_NODES = {
+  array: ['N2', 'N3', 'N4', 'N5'],
+  motor: ['N2', 'N4', 'N6', 'N8', 'N9', 'N10', 'N11', 'N12', 'N13', 'N14', 'N15', 'N16'],
+}
+
+/**
+ * Final A-Frame dimension: the frame-height block, copied cell by cell. Table rows are {node, x, y, z} with y = height and
+ * z = transverse; the engine wants [x, transverse, height]. The height offset is added to the motor heights only.
+ */
+export function aframeNodes(state) {
+  const frame = state.aframe[aframeKey(state.gs.frame_height)]
+  const pick = (part, off) => AFRAME_NODES[part].map((name) => {
+    const r = (frame[part] ?? []).find((x) => x.node === name)
+    return [num(r?.x), num(r?.z), num(r?.y) + off]
+  })
+  return { array: [...pick('array', 0), [0, 0, 0]], motor: pick('motor', num(state.nodes.dimOffset)) } // N6 = origin
+}
+
 /** Group name rule used by the solver (group_by_prefixes2). */
 export const pierPrefix = (name) => (String(name).includes('_') ? String(name).split('_')[0] : String(name))
 

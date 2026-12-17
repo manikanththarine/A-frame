@@ -1,27 +1,31 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { Alert } from '../components/ui.jsx'
-import { buildSfatInput, serialize, sfatFileName } from '../engine/buildSfatInput.js'
 import { customLossMm, embedment } from '../engine/derive.js'
 import { SCHEMA_VERSION, defaultState, migrate } from '../engine/defaults.js'
 import { SECTIONS, TABS } from '../engine/fields.js'
 import { sampleState } from '../engine/sample.js'
 import { validate } from '../engine/validate.js'
-import { ChangeCtx, Derived, IssueCtx, FieldInput, diffLeaves, leafMap } from './project/common.jsx'
+import { ChangeCtx, Derived, IssueCtx, FieldInput, diffLeaves } from './project/common.jsx'
 import RunDialog from './project/RunDialog.jsx'
 import ResultPanel from './project/ResultPanel.jsx'
-import { AutoEditor, NodesEditor, PierEditor, PMultEditor, SingleMultiEditor, SoilEditor, TablesEditor, VerticalEditor } from './project/editors.jsx'
+import { AutoEditor, PierEditor, PMultEditor, AFrameEditor, SingleMultiEditor, SoilEditor, TablesEditor, VerticalEditor } from './project/editors.jsx'
 
-// Wide editors shown in the right pane, keyed by the left tab they belong to.
-const EDITORS = {
-  geo: [['soil', 'Soil profile', SoilEditor], ['pmult', 'P multiplier (inactive)', PMultEditor]],
-  loads: [['piers', 'Pier head loads', PierEditor], ['single', 'Single / multiple loads', SingleMultiEditor]],
-  sections: [['auto', 'Auto dimensions', AutoEditor], ['tables', 'Section tables', TablesEditor]],
-  vert: [['vsoil', 'Vertical soil', VerticalEditor]],
-  nodes: [['nodes', 'Node tables', NodesEditor]],
-}
-const STRIP = { soil: 'geo', pmult: 'geo', piers: 'loads', single: 'loads', auto: 'sections', tables: 'sections', vsoil: 'vert', nodes: 'nodes' }
+// Table editors, keyed by the `strip` name of the section they belong to.
+const EDITORS = { soil: SoilEditor, pmult: PMultEditor, piers: PierEditor, single: SingleMultiEditor, auto: AutoEditor, tables: TablesEditor, vsoil: VerticalEditor, aframe: AFrameEditor }
+
+// Three pages: General (project details), Settings (options) and Inputs (everything else, one page per heading).
+// Settings tab: every Yes/No option, plus these few choices.
+const ALSO_SETTINGS = ['lo.Load Case', 'gs.Algo', 'gs.No of Elements', 'gs.design_code', 'gs.Channel Engine', 'gs.H1 Biaxial', 'gs.HR C_Bar Section Rev']
+const isSetting = (f) => f.t === 'yn' || f.t === 'yn01' || ALSO_SETTINGS.includes(`${f.sec}.${f.k}`)
+const PAGE_TABS = [{ key: 'general', title: 'General' }, { key: 'settings', title: 'Settings' }, { key: 'inputs', title: 'Inputs' }]
+const pageOf = (sec) => (sec === 'site' ? 'general' : sec === 'checks' ? 'settings' : 'inputs')
+// Back / Next order: General, Settings, then each Inputs page.
+const STEPS = [['general'], ['settings'], ...TABS.map((t) => ['inputs', t.key])]
+const EXTRA = { aframe: [{ sec: 'aframe', k: 'use', l: 'Use A-Frame final dimension', t: 'yn' }], pmult: [{ sec: 'pmult', k: 'consider', l: 'Consider P Factor', t: 'yn' }], tables: [{ sec: 'sectionTable', k: 'useCustom', l: 'Use custom section table', t: 'yn' }] }
+const SETTINGS = SECTIONS.map((s) => ({ ...s, fields: [...(s.fields ?? []).filter(isSetting), ...(EXTRA[s.id] ?? [])] })).filter((s) => s.fields.length)
 
 function Toasts({ items, onClose }) {
   return (
@@ -37,12 +41,6 @@ function Toasts({ items, onClose }) {
   )
 }
 
-function download(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: name.replace(/[\\/:*?"<>|]+/g, '_') })
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 function ProjectPicker({ list, id, onPick }) {
   const [open, setOpen] = useState(false), [q, setQ] = useState('')
   const box = useRef(null)
@@ -55,7 +53,7 @@ function ProjectPicker({ list, id, onPick }) {
   const shown = list.filter((p) => !term || (p.name || 'Untitled').toLowerCase().includes(term) || (p.mine === false && (p.owner || '').toLowerCase().includes(term)))
   const pick = (pid) => { onPick(pid); setOpen(false); setQ('') }
   return (
-    <div ref={box} className="relative w-full sm:w-64">
+    <div ref={box} className="relative min-w-0 flex-1 sm:w-64 sm:flex-none">
       <input type="search" className="field" placeholder={current ? current.name || 'Untitled' : 'Search projects…'} value={q} onFocus={() => setOpen(true)}
         onChange={(e) => { setQ(e.target.value); setOpen(true) }} onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); if (e.key === 'Enter' && shown[0]) pick(shown[0].id) }} aria-label="Search projects" role="combobox" aria-expanded={open} />
       {open && (
@@ -69,29 +67,6 @@ function ProjectPicker({ list, id, onPick }) {
   )
 }
 
-function Strip({ title, summary, onOpen }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 sm:col-span-2 lg:col-span-3">
-      <span className="text-sm text-slate-700"><b>{title}</b> · {summary}</span>
-      <button type="button" className="text-sm font-medium text-brand-500 hover:underline" onClick={onOpen}>Edit in review pane →</button>
-    </div>
-  )
-}
-
-function stripSummary(id, d) {
-  const n = (a) => `${a.length} ${a.length === 1 ? 'row' : 'rows'}`
-  switch (id) {
-    case 'soil': return `${d.soil.length} ${d.soil.length === 1 ? 'layer' : 'layers'}`
-    case 'pmult': return `${n(d.pmult.rows)} (not read by the solver)`
-    case 'piers': return `${d.piers.length} ${d.piers.length === 1 ? 'pier' : 'piers'} → ${d.piers.reduce((a, p) => a + (p.uls ? 1 : 0) + (p.sls ? 1 : 0), 0)} load rows`
-    case 'single': return `single ${d.singleLoad.length}, multi ${d.multiLoad.length}`
-    case 'auto': return `frame ${d.autoFrame.length} · pile ${d.autoPile.length} · head ${d.autoHead.length} candidates`
-    case 'tables': return `V1 ${d.tableV1.length} · V2 ${d.tableV2.length} · custom ${d.tableCustom.length}`
-    case 'vsoil': return `${d.vsoil.length} soil layers, ${d.blades.length} blades`
-    default: return `Array opt ${d.nodes.option}, Motor derived`
-  }
-}
-
 function Issues({ result, onJump }) {
   const { errors, warnings, notes } = result
   const row = (x, cls, tag) => (
@@ -101,36 +76,9 @@ function Issues({ result, onJump }) {
   if (!errors.length && !warnings.length && !notes.length) return <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">✓ No errors or warnings.</div>
   return (
     <div className="space-y-2">
-      {!!errors.length && <div className="rounded-lg border border-red-200 bg-red-50 p-2"><div className="px-2 text-xs font-semibold uppercase text-red-800">{errors.length} error{errors.length > 1 ? 's' : ''} - block saving a runnable JSON</div><ul>{errors.map((x) => row(x, 'text-red-800'))}</ul></div>}
+      {!!errors.length && <div className="rounded-lg border border-red-200 bg-red-50 p-2"><div className="px-2 text-xs font-semibold uppercase text-red-800">{errors.length} error{errors.length > 1 ? 's' : ''} - block running</div><ul>{errors.map((x) => row(x, 'text-red-800'))}</ul></div>}
       {!!warnings.length && <div className="rounded-lg border border-amber-200 bg-amber-50 p-2"><div className="px-2 text-xs font-semibold uppercase text-amber-900">{warnings.length} warning{warnings.length > 1 ? 's' : ''}</div><ul>{warnings.map((x) => row(x, 'text-amber-900'))}</ul></div>}
       {!!notes.length && <div className="rounded-lg border border-slate-200 bg-slate-50 p-2"><div className="px-2 text-xs font-semibold uppercase text-slate-600">Notes</div><ul>{notes.map((x) => row(x, 'text-slate-600'))}</ul></div>}
-    </div>
-  )
-}
-
-function JsonPane({ data, saved, json, text }) {
-  const [copied, setCopied] = useState(false)
-  const diff = useMemo(() => {
-    if (!saved) return null
-    const a = leafMap(buildSfatInput(saved)), b = leafMap(json)
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => ({ k, from: a[k], to: b[k] }))
-  }, [saved, json])
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost" onClick={async () => { await navigator.clipboard?.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500) }}>{copied ? 'Copied ✓' : 'Copy'}</button>
-        <button type="button" className="btn" onClick={() => download(sfatFileName(data), text)}>Download {sfatFileName(data).slice(0, 36)}</button>
-      </div>
-      {diff && (
-        <details className="card p-3 text-sm" open={!!diff.length}>
-          <summary className="cursor-pointer font-semibold text-slate-800">Changes since last save · {diff.length} {diff.length === 1 ? 'key' : 'keys'}</summary>
-          <ul className="mt-2 max-h-56 space-y-1 overflow-auto font-mono text-xs">
-            {diff.map((d) => <li key={d.k} className="break-all"><span className="text-slate-500">{d.k}</span>: <span className="text-red-700 line-through">{JSON.stringify(d.from) ?? '∅'}</span> → <span className="text-green-700">{JSON.stringify(d.to) ?? '∅'}</span></li>)}
-            {!diff.length && <li className="font-sans text-slate-500">No key differs from the saved version.</li>}
-          </ul>
-        </details>
-      )}
-      <pre className="max-h-[70vh] overflow-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">{text}</pre>
     </div>
   )
 }
@@ -141,6 +89,12 @@ export default function Project() {
   const [saved, setSaved] = useState(null)
   const [id, setId] = useState(null)
   const [list, setList] = useState([])
+  const { id: routeId } = useParams() // 'new' or a saved project's id
+  const navigate = useNavigate()
+  const opened = useRef('new') // route id whose data is currently in the form
+  const wanted = useRef(routeId)
+  const [ready, setReady] = useState(routeId === 'new')
+  const [loadError, setLoadError] = useState('')
   const [busy, setBusy] = useState(false)
   const [runOpen, setRunOpen] = useState(false)
   const [lastRun, setLastRun] = useState(null)
@@ -148,7 +102,9 @@ export default function Project() {
   useEffect(() => { try { setLastRun(id ? localStorage.getItem(runKey(id)) : null) } catch { setLastRun(null) } }, [id])
   const finishRun = (jobId) => { setLastRun(jobId); try { localStorage.setItem(runKey(id), jobId) } catch { /* private mode */ } setRight('run'); setMobile('review'); setRunOpen(false) }
   const [msg, setMsg] = useState(null)
-  const [tab, setTab] = useState('geo')
+  const [tab, setTab] = useState('general')
+  const [group, setGroup] = useState(TABS[0].key) // current page within Inputs
+  const pane = useRef(null)
   const [right, setRight] = useState('review')
   const [mobile, setMobile] = useState('inputs')
   const [split, setSplit] = useState(() => { try { return Number(localStorage.getItem('aframe_split')) || 42 } catch { return 42 } })
@@ -163,8 +119,6 @@ export default function Project() {
   const setKey = (k, v) => setData((d) => ({ ...d, [k]: v }))
 
   const result = useMemo(() => validate(data), [data])
-  const json = useMemo(() => buildSfatInput(data), [data])
-  const text = useMemo(() => serialize(json), [json])
   const changed = useMemo(() => (saved ? diffLeaves(saved, data).length : 0), [saved, data])
   const byField = useMemo(() => {
     const m = {}
@@ -196,17 +150,22 @@ export default function Project() {
 
   const jump = (to) => {
     if (!to) return
-    setTab(to.tab); setMobile('inputs')
+    setTab(pageOf(to.sec)); if (pageOf(to.sec) === 'inputs') setGroup(to.tab); setMobile('inputs')
     setTimeout(() => document.getElementById(`sec-${to.sec}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60)
   }
-  const openEditor = (strip) => { setTab(STRIP[strip]); setRight('review'); setMobile('review'); setTimeout(() => document.getElementById(`ed-${strip}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80) }
+
+  const openPage = (page, key) => {
+    setTab(page); if (key) setGroup(key)
+    pane.current?.scrollTo({ top: 0 }); window.scrollTo({ top: 0 })
+  }
 
   const save = async () => {
     setBusy(true); setMsg(null)
     try {
       const r = await api.saveProject(id, { name: data.site.projectName, data: { ...data, schemaVersion: SCHEMA_VERSION } })
       setId(r.id); setSaved(structuredClone(data)); refresh()
-      setMsg(blocked ? { kind: 'warn', text: `Saved, but ${result.errors.length} error(s) must be fixed before the JSON is runnable.` } : { kind: 'ok', text: 'Saved to database.' })
+      if (!id) { opened.current = String(r.id); navigate(`/project/${r.id}`, { replace: true }) }
+      setMsg(blocked ? { kind: 'warn', text: `Saved, but ${result.errors.length} error(s) must be fixed before the project can run.` } : { kind: 'ok', text: 'Saved to database.' })
       return true
     } catch (e) { setMsg({ kind: 'error', text: e.message }); return false } finally { setBusy(false) }
   }
@@ -215,17 +174,26 @@ export default function Project() {
     if ((!id || changed > 0) && !(await save())) return
     setRunOpen(true)
   }
-  const load = async (pid) => {
-    if (!pid) { setId(null); quiet.current = true; setData(defaultState()); setSaved(null); setMsg(null); return }
-    try { const r = await api.project(pid); const d = migrate(r.data); quiet.current = true; setId(r.id); setData(d); setSaved(structuredClone(d)); setMsg(null) } catch (e) { setMsg({ kind: 'error', text: e.message }) }
-  }
+  // Fill the form from the URL. Saving a new project changes the URL too, but the form already holds that data.
+  useEffect(() => {
+    wanted.current = routeId
+    setLoadError('')
+    if (routeId === opened.current) { setReady(true); return }
+    setMsg(null); setRunOpen(false)
+    if (routeId === 'new') { opened.current = 'new'; setId(null); quiet.current = true; setData(defaultState()); setSaved(null); setReady(true); return }
+    setReady(false)
+    api.project(routeId).then((r) => {
+      if (wanted.current !== routeId) return
+      const d = migrate(r.data); opened.current = routeId; quiet.current = true; setId(r.id); setData(d); setSaved(structuredClone(d)); setReady(true)
+    }).catch((e) => { if (wanted.current === routeId) setLoadError(e.message) })
+  }, [routeId])
+  const go = (path) => { if (changed && !confirm('Leave this project and lose the unsaved changes?')) return; navigate(path) }
   const remove = async () => {
     if (!id || !confirm('Delete this saved project?')) return
-    try { await api.deleteProject(id); await load(''); refresh(); setMsg({ kind: 'ok', text: 'Deleted.' }) } catch (e) { setMsg({ kind: 'error', text: e.message }) }
+    try { await api.deleteProject(id); navigate('/project', { state: { notice: 'Project deleted.' } }) } catch (e) { setMsg({ kind: 'error', text: e.message }) }
   }
   const loadSample = () => { if (!changed && !data.site.projectName || confirm('Replace the current inputs with the sample project?')) { quiet.current = true; setData(sampleState()); setMsg({ kind: 'ok', text: 'Sample project loaded (not saved yet).' }) } }
   const discard = () => { if (saved && confirm('Discard all unsaved changes?')) quiet.current = true; setData(structuredClone(saved)) }
-  const dlJson = () => { if (blocked && !confirm(`${result.errors.length} error(s) remain; this JSON would not run. Download anyway?`)) return; download(sfatFileName(data), text) }
 
   // ---- resizable divider
   const drag = (e) => {
@@ -237,9 +205,23 @@ export default function Project() {
   }
 
   const reveal = (s) => (s.derived === 'embedment' ? embedment(data.gs, data.gs['Load Application']) : null)
-  const visible = SECTIONS.filter((s) => s.tab === tab && (!s.when || s.when(data)))
+  const applies = (s) => !s.when || s.when(data)
+  const visible = tab === 'settings'
+    ? SETTINGS.filter(applies)
+    : SECTIONS.filter((x) => pageOf(x.id) === tab && (tab !== 'inputs' || x.tab === group) && applies(x))
+      .map((x) => (x.fields ? { ...x, fields: x.fields.filter((f) => !isSetting(f)) } : x))
+      .filter((x) => x.strip || x.fields.length)
   const lossMm = customLossMm(data.corr)
-  const editors = EDITORS[tab] ?? []
+  const step = STEPS.findIndex(([page, key]) => page === tab && (!key || key === group))
+
+  if (loadError || !ready) {
+    return (
+      <div className="space-y-3">
+        <button type="button" className="btn-ghost" onClick={() => navigate('/project')}>← Projects</button>
+        {loadError ? <Alert kind="error">{loadError}</Alert> : <div className="card p-8 text-center text-slate-500">Loading project…</div>}
+      </div>
+    )
+  }
 
   return (
     <ChangeCtx.Provider value={{ saved, data }}>
@@ -248,10 +230,11 @@ export default function Project() {
       {runOpen && id && <RunDialog id={id} name={data.site.projectName} onClose={() => setRunOpen(false)} onSuccess={finishRun} />}
       <div className="compact space-y-3">
         {/* persistent header */}
-        <div className="sticky top-0 z-20 -mx-4 border-b border-slate-200 bg-slate-100/95 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+        <div className="-mx-4 border-b border-slate-200 bg-slate-100/95 px-4 py-2 sm:-mx-6 sm:px-6 lg:sticky lg:top-0 lg:z-20 lg:-mx-8 lg:px-8 lg:backdrop-blur">
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-ghost !py-2" onClick={() => go('/project')}>←</button>
             <h1 className="mr-2 hidden text-lg font-bold text-slate-900 xl:block">Project Inputs</h1>
-            <ProjectPicker list={list} id={id} onPick={load} />
+            <ProjectPicker list={list} id={id} onPick={(pid) => go(`/project/${pid || 'new'}`)} />
             <button type="button" title={result.errors.map((e) => `${e.id}: ${e.msg}`).join('\n') || 'No errors'} onClick={() => { setRight('review'); setMobile('review') }}
               className={`rounded-full px-3 py-1.5 text-sm font-semibold ${blocked ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800'}`}>
               {blocked ? `${result.errors.length} error${result.errors.length > 1 ? 's' : ''}` : '✓ valid'}{result.warnings.length ? ` · ${result.warnings.length} warn` : ''}
@@ -259,7 +242,6 @@ export default function Project() {
             {changed > 0 && <span className="rounded-full bg-amber-100 px-3 py-1.5 text-sm font-medium text-amber-900">{changed} changed</span>}
             <div className="ml-auto flex flex-wrap gap-2">
               <button type="button" className="btn-ghost !py-2" onClick={loadSample}>Load sample</button>
-              <button type="button" className="btn-ghost !py-2" disabled={blocked && false} onClick={dlJson} title={blocked ? 'Errors remain' : 'Download sfatInput JSON'}>Download JSON</button>
               <button type="button" className="btn !py-2" disabled={busy} onClick={run} title={blocked ? 'Fix the errors first' : 'Save, then send to the solver'}>▶ Run</button>
               {id && <button type="button" className="btn-ghost !py-2" onClick={remove}>Delete</button>}
               <button type="button" className="btn !py-2" disabled={busy} onClick={save}>{busy ? 'Saving…' : id ? 'Update' : 'Save'}</button>
@@ -276,26 +258,38 @@ export default function Project() {
 
         <div ref={wrap} className="lg:grid lg:items-start" style={{ gridTemplateColumns: `minmax(380px, ${split}fr) 10px minmax(0, ${100 - split}fr)` }}>
           {/* LEFT: inputs */}
-          <div className={`${mobile === 'inputs' ? '' : 'hidden'} min-w-0 space-y-3 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:pr-2`}>
-            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist">
-              {TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`${tab === t.key ? 'btn' : 'btn-ghost'} shrink-0 !px-3 !py-2 whitespace-nowrap`}>{t.title}</button>)}
+          <div className={`${mobile === 'inputs' ? '' : 'hidden'} min-w-0 lg:flex lg:max-h-[calc(100vh-9rem)] lg:flex-col`}>
+            <div className="sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+2.5rem)] z-20 -mx-1 flex h-12 items-center gap-1.5 overflow-x-auto bg-slate-100 px-1 lg:static lg:h-auto lg:flex-wrap lg:overflow-visible lg:pb-2" role="tablist">
+              {PAGE_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => openPage(t.key)} className={`${tab === t.key ? 'btn' : 'btn-ghost'} shrink-0 !px-3 !py-2 whitespace-nowrap`}>{t.title}</button>)}
             </div>
-            {visible.map((s) => (
-              <section key={s.id} id={`sec-${s.id}`} className="card scroll-mt-32 p-3 sm:p-4">
-                <h2 className="mb-3 text-base font-semibold text-slate-900">{s.title}</h2>
-                {s.strip
-                  ? <Strip title={s.title} summary={stripSummary(s.strip, data)} onOpen={() => openEditor(s.strip)} />
-                  : <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3">
-                    {s.fields.map((f, i) => f.derived
+            {tab === 'inputs' && (
+              <div className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-2 lg:flex-wrap lg:overflow-visible" role="tablist" aria-label="Input pages">
+                {TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={group === t.key} onClick={() => openPage('inputs', t.key)} className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition ${group === t.key ? 'border-brand-500 bg-brand-500/10 text-brand-500' : 'border-slate-300 bg-white text-slate-600 hover:border-brand-500'}`}>{t.title}</button>)}
+              </div>
+            )}
+            <div ref={pane} className="space-y-3 lg:min-h-0 lg:overflow-y-auto lg:pr-2">
+            {visible.map((s) => {
+              const Ed = tab === 'settings' ? null : EDITORS[s.strip]
+              return (
+                <Fragment key={s.id}>
+                {Ed ? <div id={`sec-${s.id}`} className="scroll-mt-32"><Ed data={data} setKey={setKey} /></div> : (
+                <section id={`sec-${s.id}`} className="card scroll-mt-32 p-3 sm:p-4">
+                  <h3 className="-mx-3 -mt-3 mb-3 rounded-t-xl border-b border-slate-200 bg-white px-3 py-2 sm:-mx-4 sm:-mt-4 sm:px-4 sticky top-[calc(max(0.75rem,env(safe-area-inset-top))+5.5rem)] z-10 lg:top-0 text-base font-semibold text-slate-900">{s.title}</h3>
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 2xl:grid-cols-3">
+                    {s.fields.map((f) => f.derived
                       ? <Derived key={f.derived} label="Embedment" value={Math.round(reveal(f) * 1e4) / 1e4} unit="ft" tone={reveal(f) > 0 ? '' : 'bad'} />
                       : <FieldInput key={f.sec + f.k} f={f} state={data} value={data[f.sec][f.k]} onChange={(v) => setField(f.sec, f.k, v)} />)}
                     {s.id === 'corr' && <Derived label="Computed loss" value={lossMm == null ? 'by engine' : lossMm} unit={lossMm == null ? '' : 'mm'} />}
-                  </div>}
-              </section>
-            ))}
+                  </div>
+                </section>
+                )}
+                </Fragment>
+              )
+            })}
             <div className="flex justify-between gap-2 pb-2">
-              <button type="button" className="btn-ghost" disabled={tab === TABS[0].key} onClick={() => setTab(TABS[TABS.findIndex((t) => t.key === tab) - 1].key)}>← Back</button>
-              <button type="button" className="btn" disabled={tab === TABS.at(-1).key} onClick={() => setTab(TABS[TABS.findIndex((t) => t.key === tab) + 1].key)}>Next →</button>
+              <button type="button" className="btn-ghost" disabled={step <= 0} onClick={() => openPage(...STEPS[step - 1])}>← Back</button>
+              <button type="button" className="btn" disabled={step >= STEPS.length - 1} onClick={() => openPage(...STEPS[step + 1])}>Next →</button>
+            </div>
             </div>
           </div>
 
@@ -304,23 +298,17 @@ export default function Project() {
             <div className="h-16 w-1 rounded bg-slate-300 hover:bg-brand-500" />
           </div>
 
-          {/* RIGHT: review / JSON */}
+          {/* RIGHT: review / result */}
           <div className={`${mobile === 'review' ? '' : 'hidden'} min-w-0 space-y-3 lg:block lg:max-h-[calc(100vh-9rem)] lg:overflow-y-auto lg:pl-1`}>
-            <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-              {[['review', `Input review${changed ? ` · ${changed} changed` : ''}`], ['json', 'JSON'], ['run', 'Result']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={right === k} onClick={() => setRight(k)} className={`${right === k ? 'btn' : 'btn-ghost'} !px-3 !py-2`}>{l}</button>)}
+            <div className="flex flex-wrap items-center gap-1.5 lg:sticky lg:top-0 lg:z-20 lg:min-h-11 lg:bg-slate-100" role="tablist">
+              {[['review', `Input review${changed ? ` · ${changed} changed` : ''}`], ['run', 'Result']].map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={right === k} onClick={() => setRight(k)} className={`${right === k ? 'btn' : 'btn-ghost'} !px-3 !py-2`}>{l}</button>)}
               {changed > 0 && <button type="button" className="ml-auto text-sm font-medium text-amber-800 hover:underline" onClick={discard}>Discard changes</button>}
             </div>
             {right === 'run'
               ? (lastRun
                 ? <ResultPanel jobId={lastRun} />
                 : <div className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">No run yet. Press <b>▶ Run</b> to analyse this project; the results appear here.</div>)
-              : right === 'json'
-              ? <JsonPane data={data} saved={saved} json={json} text={text} />
-              : <>
-                <Issues result={result} onJump={jump} />
-                {editors.map(([key, title, Ed]) => <div key={key}><Ed data={data} setKey={setKey} /></div>)}
-                {!editors.length && <div className="rounded-lg border border-dashed border-slate-300 p-4 text-sm text-slate-500">This tab has no wide editors. Everything is on the left; validation shows above.</div>}
-              </>}
+              : <Issues result={result} onJump={jump} />}
           </div>
         </div>
       </div>

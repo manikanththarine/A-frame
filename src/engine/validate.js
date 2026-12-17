@@ -4,7 +4,7 @@ import {
   BAD_FILENAME, CROSS_TUBES, CU_LIMIT_HIGH, CU_LIMIT_LOW, CU_LOW_CODES, E50_DEFAULT_CODES, FRAME_VERSIONS, GAMMA_RANGE, HP75_NEW_HEIGHTS,
   KPY_DEFAULT_CODES, LEG_COUNTS, PHI_CODES, PHI_RANGE, SOIL_MODELS, TABULATED_DESIGN_LIVES, soilUses,
 } from './constants.js'
-import { embedment, layerBounds, num, pierPrefix } from './derive.js'
+import { AFRAME_NODES, aframeKey, embedment, layerBounds, num, pierPrefix } from './derive.js'
 import { buildSfatInput, expandPiers } from './buildSfatInput.js'
 
 const blank = (v) => v === '' || v == null
@@ -35,7 +35,7 @@ export function validate(s) {
   if (!(s.piers ?? []).length) E('E6', 'Add at least one pier load row.', where('loads', 'piers'))
   ;(s.piers ?? []).forEach((p, i) => {
     if (blank(String(p.name ?? '').trim())) E('E6', `Pier row ${i + 1} has no name.`, where('loads', 'piers'))
-    if (!p.uls && !p.sls) E('E6', `Pier row ${i + 1}: tick ULS and/or SLS.`, where('loads', 'piers'))
+    if (!p.uls && !p.sls) E('E6', `Pier row ${i + 1}: choose a Load Type.`, where('loads', 'piers'))
   })
   // E8 / E9
   if (!(embedment(gs, gs['Load Application']) > 0)) E('E8', 'Pile Length − Load Application must be positive.', where('geo', 'pile'), ['gs.Pile Length', 'gs.Load Application'])
@@ -54,6 +54,18 @@ export function validate(s) {
   ;(s.pmult?.rows ?? []).forEach((r, i) => { if (blank(r.bottom) !== blank(r.factor)) E('E12', `P Multiplier row ${i + 1}: depth and factor must both be filled.`, where('geo', 'pmult')) })
   if (s.pmult?.consider === 'Yes') (s.pmult.rows ?? []).forEach((r, i) => { if (!blank(r.bottom) && num(r.bottom) < 0.01) E('E12', `P Multiplier row ${i + 1}: Bottom of band must be at least 0.01 ft.`, where('geo', 'pmult')) })
   // E13 (project decision that must not default silently)
+  if (s.aframe?.use === 'Yes') {
+    const frame = s.aframe[aframeKey(gs.frame_height)]
+    for (const [part, label] of [['array', 'Array'], ['motor', 'Motor']]) {
+      const bad = AFRAME_NODES[part].filter((name) => {
+        const r = (frame[part] ?? []).find((x) => x.node === name)
+        return !r || [r.x, r.y, r.z].some((v) => String(v ?? '').trim() === '' || !Number.isFinite(Number(v)))
+      })
+      if (bad.length) E('E14', `A-Frame · ${label} nodes ${bad.join(', ')} are deleted or incomplete in the frame in use.`, where('aframe', 'aframe'))
+      const twice = AFRAME_NODES[part].filter((name) => (frame[part] ?? []).filter((x) => x.node === name).length > 1)
+      if (twice.length) E('E14', `A-Frame · ${label} nodes ${twice.join(', ')} appear more than once in the frame in use.`, where('aframe', 'aframe'))
+    }
+  }
   if (!gs['Above Grade Corrosion']) E('E13', 'Choose Above Grade Corrosion (Corroded / Uncorroded).', where('corr', 'corr'), ['gs.Above Grade Corrosion'])
 
   // ---- warnings

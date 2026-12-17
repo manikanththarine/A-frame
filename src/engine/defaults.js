@@ -1,3 +1,4 @@
+import { AFRAME_NODES, arrayOpt2Nodes, motorNodes } from './derive.js'
 import { FIELDS } from './fields.js'
 
 export const SCHEMA_VERSION = 2
@@ -15,15 +16,49 @@ const NEW_JOB = {
   'Consider Corrosion': 'No', 'Corrosion Method': 3, outer_dia_modifier: 1, pilethick_modifier: 1,
   consider_coeff: 'Yes', risk_cat_coeff: 2,
   Consider: 'No', concDia: 200, Yeildsteel: 60000, ElasticMod: 29000000, 'Comp Strength': 4000, 'Ulti Comp Strength': 2900, Branches: 20, 'No of Div': 10, 'No of Sub Div': 5, 'No of Div Steel': 10,
-  'Check Vertical': 'No', 'FOS Up': 1.5, 'FOS Down': 1.5, 'Pile Type': 'Blade', option: 2, applyLoadAt: 'N16', jointHtInc: 0, loadAppHtInc: 0, dimOffset: 0,
+  'Check Vertical': 'No', 'FOS Up': 1.5, 'FOS Down': 1.5, 'Pile Type': 'Blade',
 }
 
-export const blankSoilRow = () => ({ code: 4, thick: '', uniform: true, gammaS: '', gammaE: '', phiS: 0, phiE: 0, cuS: '', cuE: '', kpyS: 0, kpyE: 0, e50S: 0, e50E: 0, rqdS: 0, rqdE: 0, pS: 1, pE: 1 })
+export const blankSoilRow = () => ({ code: 4, thick: '', uniform: false, gammaS: '', gammaE: '', phiS: 0, phiE: 0, cuS: '', cuE: '', kpyS: 0, kpyE: 0, e50S: 0, e50E: 0, rqdS: 0, rqdE: 0, pS: 1, pE: 1 })
 export const blankPier = () => ({ name: '', kind: 'Array', lateral: '', moment: '', axial: '', z: '', frameFy: 60000, pileFy: 60000, headFy: 60000, postHeight: '', deadLoad: 0, uls: true, sls: true, slsFactor: 0.6, slsLateral: '', slsMoment: '', slsAxial: '', slsZ: '' })
 export const blankVSoil = () => ({ type: 'Clay', depth: '', unitWeight: '', value: '', skinDown: '', skinUp: '', endBearing: 0, spt: 0 })
 
+// ---- default section tables (mm) -------------------------------------------------------------------
+// Each column is its own list; a shorter column leaves its cells blank.
+const sectionRows = (frame, pile, head) => Array.from({ length: Math.max(frame.length, pile.length, head?.length ?? 0) }, (_, i) => {
+  const pair = (name, dia, list) => ({ [`${name}Dia`]: i < list.length ? dia : '', [`${name}Thick`]: list[i] ?? '' })
+  return { ...pair('frame', 60, frame), ...pair('pile', 76.1, pile), ...(head ? pair('head', 60, head) : { headDia: '', headThick: '' }) }
+})
+const tenths = (from, to) => Array.from({ length: Math.round((to - from) * 10) + 1 }, (_, i) => (Math.round(from * 10) + i) / 10)
+
+export const defaultTables = () => ({
+  tableV1: sectionRows([2, 2.2, 2.5, 3, 3.5, 4, 5], [3, 4, 5]),
+  tableV2: sectionRows([1.5, 2, 2.5, 3, 4, 5], [3, 4, 5], [1.5, 2.5, 4]),
+  tableCustom: sectionRows(tenths(1, 5), tenths(2, 5), [1.5, 2.5, 4]),
+})
+
+// Workbook node tables (m) for each frame height, built from the cells typed in the workbook:
+// N5 X, Array N2/N5 height, N3 height, Motor N2 Z, Motor base height.
+export function aframeTables({ width, arrayBase, apex, span, motorBase }) {
+  const shared = { opt2X5: width, opt2Y3: apex }
+  const round = (v) => Math.round(v * 1e6) / 1e6
+  const rows = (names, nodes) => names.map((node, i) => ({ node, x: round(nodes[i][0]), y: round(nodes[i][2]), z: round(nodes[i][1]) }))
+  return {
+    array: rows(AFRAME_NODES.array, arrayOpt2Nodes({ ...shared, opt2Yb: arrayBase })),
+    motor: rows(AFRAME_NODES.motor, motorNodes({ ...shared, opt2Yb: motorBase, motorZ: span })),
+  }
+}
+export const defaultAframe = () => ({
+  use: 'Yes',
+  f45: aframeTables({ width: 0.88163, arrayBase: 0.1, apex: 1.237, span: 0.891, motorBase: 0.001 }),
+  f55: aframeTables({ width: 1.10343, arrayBase: 0.001, apex: 1.5414, span: 1.112, motorBase: 0.001 }),
+  f65: aframeTables({ width: 1.32531, arrayBase: 0.001, apex: 1.847, span: 1.334, motorBase: 0.001 }),
+})
+
 export function defaultState() {
-  const s = { schemaVersion: SCHEMA_VERSION, site: { projectName: '', projectNumber: '', eor: '', email: '' }, gs: {}, corr: {}, calib: {}, conc: {}, lo: {}, vert: {}, nodes: {} }
+  const s = { schemaVersion: SCHEMA_VERSION, site: { projectName: '', projectNumber: '', eor: '', email: '' }, gs: {}, corr: {}, calib: {}, conc: {}, lo: {}, vert: {},
+    // Not edited on screen: the A-Frame page supplies the coordinates, these are the rest of the node inputs.
+    nodes: { option: 2, opt2X5: '', opt2Yb: '', opt2Y3: '', motorZ: '', dimOffset: 0, jointHtInc: 0, loadAppHtInc: 0, applyLoadAt: 'N16' } }
   for (const f of FIELDS) {
     const v = NEW_JOB[f.k]
     s[f.sec][f.k] = v !== undefined ? v : f.t === 'sel' ? (f.blank ? '' : f.opts[0]) : (f.t === 'yn' || f.t === 'yn01') ? 'No' : ''
@@ -32,8 +67,8 @@ export function defaultState() {
   Object.assign(s, {
     nodes: { ...s.nodes, arrayNodes1: Array.from({ length: 5 }, () => ({ x: '', y: '', z: '' })) },
     soil: [], pmult: { consider: 'No', rows: [] }, piers: [], singleLoad: [], multiLoad: [],
-    autoFrame: [], autoPile: [], autoHead: [], sectionTable: { useCustom: 'No', version: 'v2.0' }, tableV1: [], tableV2: [], tableCustom: [],
-    vsoil: [], blades: [],
+    autoFrame: [], autoPile: [], autoHead: [], sectionTable: { useCustom: 'No', version: 'v2.0' }, ...defaultTables(),
+    vsoil: [], blades: [], aframe: defaultAframe(),
   })
   return s
 }
@@ -65,7 +100,7 @@ const MIGRATIONS = {
     n.corr['Consider Corrosion'] = yn(c.corrosion)
     put('calib', 'risk_cat_coeff', c.riskCat)
     put('vert', 'Frost Depth', d.vertical?.frostDepth); put('vert', 'Max Embed', d.vertical?.maxEmbed)
-    n.soil = (d.soilLayers ?? []).map((r) => ({ ...blankSoilRow(), thick: (Number(r.bottom) || 0) - (Number(r.top) || 0), gammaS: r.unitWeight, gammaE: r.unitWeight, phiS: r.frictionAngle, phiE: r.frictionAngle, cuS: r.cuS ?? r.cohesion, cuE: r.cohesion, kpyS: r.kValue, kpyE: r.kValue, e50S: r.e50, e50E: r.e50, rqdS: r.rqd, rqdE: r.rqd, pS: r.pMultiplier, pE: r.pMultiplier }))
+    n.soil = (d.soilLayers ?? []).map((r) => ({ ...blankSoilRow(), uniform: true, thick: (Number(r.bottom) || 0) - (Number(r.top) || 0), gammaS: r.unitWeight, gammaE: r.unitWeight, phiS: r.frictionAngle, phiE: r.frictionAngle, cuS: r.cuS ?? r.cohesion, cuE: r.cohesion, kpyS: r.kValue, kpyE: r.kValue, e50S: r.e50, e50E: r.e50, rqdS: r.rqd, rqdE: r.rqd, pS: r.pMultiplier, pE: r.pMultiplier }))
     return n
   },
 }
@@ -82,5 +117,11 @@ export function migrate(doc) {
     else if (Array.isArray(base[k]) && !Array.isArray(d[k])) out[k] = base[k]
   }
   if (!Array.isArray(out.nodes.arrayNodes1) || out.nodes.arrayNodes1.length !== 5) out.nodes.arrayNodes1 = base.nodes.arrayNodes1
+  // A project saved before the A-Frame page keeps using its own node inputs.
+  if (doc?.nodes && !doc.aframe) out.aframe.use = 'No'
+  // The first A-Frame page stored five values per frame; turn those into the node tables.
+  for (const k of ['f45', 'f55', 'f65']) if (out.aframe[k].width !== undefined) out.aframe[k] = aframeTables(out.aframe[k])
+  // Older saves used 'Multi', which the engine does not recognise.
+  if (out.lo?.['Load Case'] === 'Multi') out.lo['Load Case'] = 'MultiLoad'
   return out
 }

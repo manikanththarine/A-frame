@@ -4,6 +4,7 @@ import Layout from './components/Layout.jsx'
 import Login from './pages/Login.jsx'
 import Inputs from './pages/Inputs.jsx'
 import Project from './pages/Project.jsx'
+import ProjectList from './pages/ProjectList.jsx'
 import Run from './pages/Run.jsx'
 import Fetch from './pages/Fetch.jsx'
 import Report from './pages/Report.jsx'
@@ -23,7 +24,8 @@ export default function App() {
         <Route element={<Protected><Layout /></Protected>}>
           <Route index element={<Navigate to="/project" replace />} />
           <Route path="/inputs" element={<Inputs />} />
-          <Route path="/project" element={<Project />} />
+          <Route path="/project" element={<ProjectList />} />
+          <Route path="/project/:id" element={<Project />} />
           <Route path="/run" element={<Run />} />
           <Route path="/fetch" element={<Fetch />} />
           <Route path="/report" element={<Report />} />

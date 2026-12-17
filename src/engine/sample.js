@@ -18,6 +18,7 @@ export function sampleState() {
   Object.assign(s.calib, { consider_coeff: 'Yes', risk_cat_coeff: 2, design_life_coeff: 35 })
   Object.assign(s.lo, { 'Start Load': 500, 'End Load': 5000, 'Load Increment': 500, 'Unbrace Length': 3 })
   Object.assign(s.vert, { 'Frost Depth': 0, 'Frost Pressure': 0, 'Max Embed': 5, 'Embed Increment': 0.5 })
+  s.aframe.use = 'No' // the reference project types its own node values
   Object.assign(s.nodes, { opt2X5: 1.3253, opt2Yb: 0.001, opt2Y3: 1.847, motorZ: 1.334, dimOffset: 0 })
   s.nodes.arrayNodes1 = [[0, 0, 0.001], [0.6627, 0, 1.847], [0.6627, 0, 2.0756], [1.3253, 0, 0.001], [0, 0, 0]].map(([x, y, z]) => ({ x, y, z }))
   s.soil = [soil(1, 120, 1000), soil(4, 60, 1500), soil(5, 60, 2000)]
