@@ -4,7 +4,7 @@ import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { Alert } from '../components/ui.jsx'
 import { customLossMm, embedment } from '../engine/derive.js'
-import { SCHEMA_VERSION, defaultState, migrate } from '../engine/defaults.js'
+import { SCHEMA_VERSION, defaultState, flagsToJson, migrate } from '../engine/defaults.js'
 import { SECTIONS, TABS } from '../engine/fields.js'
 import { sampleState } from '../engine/sample.js'
 import { validate } from '../engine/validate.js'
@@ -162,7 +162,7 @@ export default function Project() {
   const save = async () => {
     setBusy(true); setMsg(null)
     try {
-      const r = await api.saveProject(id, { name: data.site.projectName, data: { ...data, schemaVersion: SCHEMA_VERSION } })
+      const r = await api.saveProject(id, { name: data.site.projectName, data: { ...flagsToJson(data), schemaVersion: SCHEMA_VERSION } })
       setId(r.id); setSaved(structuredClone(data)); refresh()
       if (!id) { opened.current = String(r.id); navigate(`/project/${r.id}`, { replace: true }) }
       setMsg(blocked ? { kind: 'warn', text: `Saved, but ${result.errors.length} error(s) must be fixed before the project can run.` } : { kind: 'ok', text: 'Saved to database.' })

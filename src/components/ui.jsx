@@ -29,8 +29,8 @@ export const Select = ({ label, value, onChange, options }) => (
 )
 
 export const EMPTY_OPTIONS = {
-  image_save: '', table_config: '', disp_table: '', print_full: '',
-  trace_save: '', trace_scope: '', risa_export: '',
+  image_save: 'Yes', table_config: 'Max', disp_table: 'Frame', print_full: 'Yes',
+  trace_save: 'No', trace_scope: 'Governing', risa_export: 'No',
 }
 export const optionsComplete = (o) => Object.values(o).every(Boolean)
 

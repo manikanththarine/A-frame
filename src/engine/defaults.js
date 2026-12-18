@@ -105,6 +105,21 @@ const MIGRATIONS = {
   },
 }
 
+// Yes/No toggles: "Yes"/"No" in the UI, 1/0 in the saved JSON.
+const TOGGLES = [
+  ...FIELDS.filter((f) => f.t === 'yn' || f.t === 'yn01').map((f) => [f.sec, f.k]),
+  ['pmult', 'consider'], ['aframe', 'use'], ['sectionTable', 'useCustom'],
+]
+const mapToggles = (doc, fn) => {
+  const out = { ...doc }
+  for (const [sec, k] of TOGGLES) if (doc[sec] && typeof doc[sec] === 'object' && k in doc[sec]) out[sec] = { ...out[sec], [k]: fn(doc[sec][k]) }
+  return out
+}
+const isYes = (v) => v === 'Yes' || v === 1 || v === '1' || v === true
+/** UI state -> JSON for saving: Yes -> 1, No -> 0. */
+export const flagsToJson = (doc) => mapToggles(doc, (v) => (isYes(v) ? 1 : 0))
+const flagsFromJson = (doc) => mapToggles(doc, (v) => (isYes(v) ? 'Yes' : 'No'))
+
 /** Bring any saved document up to SCHEMA_VERSION and fill gaps with defaults. */
 export function migrate(doc) {
   let d = doc && typeof doc === 'object' ? doc : {}
@@ -123,5 +138,5 @@ export function migrate(doc) {
   for (const k of ['f45', 'f55', 'f65']) if (out.aframe[k].width !== undefined) out.aframe[k] = aframeTables(out.aframe[k])
   // Older saves used 'Multi', which the engine does not recognise.
   if (out.lo?.['Load Case'] === 'Multi') out.lo['Load Case'] = 'MultiLoad'
-  return out
+  return flagsFromJson(out)
 }
